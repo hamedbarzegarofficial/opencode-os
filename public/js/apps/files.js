@@ -473,12 +473,28 @@ export function openFiles(opts = {}) {
 
   function pickUpload() { fileInput.click(); }
 
+  let chunkedSupport = null;
+  async function supportsChunked() {
+    if (chunkedSupport !== null) return chunkedSupport;
+    try { chunkedSupport = !!(await api.caps()).chunked_upload; } catch { chunkedSupport = false; }
+    return chunkedSupport;
+  }
+
   async function uploadFiles(files) {
     if (!files.length) return;
+    const useChunks = await supportsChunked();
     let ok = 0;
     for (const file of files) {
       try {
-        await api.upload(state.path, file);
+        if (useChunks) {
+          const CHUNK = 512 * 1024;
+          if (file.size === 0) await api.uploadChunk(state.path, file.name, 0, file);
+          for (let offset = 0; offset < file.size; offset += CHUNK) {
+            await api.uploadChunk(state.path, file.name, offset, file.slice(offset, offset + CHUNK));
+          }
+        } else {
+          await api.upload(state.path, file);
+        }
         ok++;
       } catch (err) { toast(`${file.name}: ${err.message}`, { error: true }); }
     }

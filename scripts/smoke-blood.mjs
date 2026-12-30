@@ -117,6 +117,28 @@ try {
   if (!fileCount) problems.push('FILES: no entries rendered');
   const withSize = await evalJs(`[...document.querySelectorAll('.file-card .file-sub')].some(x => /B|KB|MB|GB/.test(x.textContent))`);
   if (!withSize) problems.push('FILES: entries show no sizes');
+
+  // chunked upload through the Files app, then clean it up through the trash API
+  const uploadName = `smoke-upload-${process.pid}.txt`;
+  await evalJs(`(() => {
+    const filesApp = [...document.querySelectorAll('.files')].pop();
+    const dt = new DataTransfer();
+    dt.items.add(new File(['hello from blood'], '${uploadName}', { type: 'text/plain' }));
+    filesApp.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
+    return true;
+  })()`);
+  await sleep(1600);
+  const appeared = await evalJs(`[...document.querySelectorAll('.file-card .file-name')].map(x => x.textContent).includes('${uploadName}')`);
+  if (!appeared) problems.push('UPLOAD: the dropped file did not appear in Files');
+  await shot('22-blood-upload');
+  await evalJs(`(async () => {
+    const headers = { 'Content-Type': 'application/json' };
+    await fetch('/api/fs/trash', { method: 'POST', headers, body: JSON.stringify({ paths: ['${uploadName}'] }) });
+    const t = await (await fetch('/api/trash')).json();
+    const ids = t.items.filter(i => i.name === '${uploadName}').map(i => i.id);
+    await fetch('/api/trash/delete', { method: 'POST', headers, body: JSON.stringify({ ids }) });
+    return ids.length;
+  })()`);
 } catch (err) {
   problems.push('SCRIPT: ' + err.message);
 } finally {

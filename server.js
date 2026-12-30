@@ -457,6 +457,8 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/term/caps' && req.method === 'GET') return json(res, 200, { mode: 'ws' });
 
+  if (p === '/api/caps' && req.method === 'GET') return json(res, 200, { terminal: 'ws', chunked_upload: false });
+
   if (p === '/api/opencode' && req.method === 'GET') {
     // `opencode pair` prints a single-use link (5 min) that authenticates this browser session.
     const url = await new Promise(resolve => {

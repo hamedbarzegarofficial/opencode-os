@@ -31,7 +31,17 @@ export const api = {
   trashDelete: (ids) => call('/api/trash/delete', { method: 'POST', body: JSON.stringify({ ids }) }),
   recent: () => call('/api/recent'),
   opencode: () => call('/api/opencode'),
+  caps: () => call('/api/caps'),
   audit: () => call('/api/audit'),
+  async uploadChunk(dir, name, offset, blob) {
+    const res = await fetch(`/api/fs/upload/chunk?path=${enc(dir)}&name=${enc(name)}&offset=${offset}`, { method: 'PUT', body: blob });
+    if (!res.ok) {
+      let msg = '';
+      try { msg = (await res.json()).error; } catch {}
+      throw new Error(msg || `Upload failed (${res.status})`);
+    }
+    return res.json();
+  },
   async upload(dir, file, onProgress) {
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();

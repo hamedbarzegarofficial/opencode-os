@@ -40,6 +40,10 @@ let sessionSeq = 0;
 
 async function detectMode() {
   try {
+    const res = await fetch('/api/caps');
+    if (res.ok) return (await res.json()).terminal || 'ws';
+  } catch {}
+  try {
     const res = await fetch('/api/term/caps');
     if (res.ok) return (await res.json()).mode || 'ws';
   } catch {}
