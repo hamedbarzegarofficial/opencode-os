@@ -246,18 +246,19 @@ export function openFiles(opts = {}) {
   }
 
   function entryPath(entry) { return entry.path || joinPath(state.path, entry.name); }
+  const etype = e => e.type || e.kind || 'file';
 
   function gridCard(entry) {
     const p = entryPath(entry);
     const selected = state.selection.has(p);
     const thumb = h('div', { class: 'file-thumb' });
-    if (entry.type === 'dir') thumb.innerHTML = `<span class="icon">${glyph('folder')}</span>`;
+    if (etype(entry) === 'dir') thumb.innerHTML = `<span class="icon">${glyph('folder')}</span>`;
     else if (fileKind(entry) === 'image') thumb.append(h('img', { src: inlineUrl(p), loading: 'lazy', alt: '' }));
     else thumb.innerHTML = `<span class="icon">${glyph(fileGlyph(entry))}</span>`;
     const card = h('div', { class: `file-card${selected ? ' selected' : ''}`, tabIndex: 0, role: 'option', 'aria-selected': String(selected), title: entry.name },
       thumb,
       h('div', { class: 'file-name' }, entry.name),
-      h('div', { class: 'file-sub' }, entry.type === 'dir' ? 'Folder' : fmtBytes(entry.size)),
+      h('div', { class: 'file-sub' }, etype(entry) === 'dir' ? 'Folder' : fmtBytes(entry.size)),
     );
     card.addEventListener('click', e => selectEntry(p, e));
     card.addEventListener('dblclick', () => openEntry(entry));
@@ -283,14 +284,14 @@ export function openFiles(opts = {}) {
       const p = entryPath(entry);
       const selected = state.selection.has(p);
       const nameCell = h('td', { class: 'cell-name' });
-      if (entry.type === 'dir') nameCell.innerHTML = `<span class="icon">${glyph('folder')}</span>`;
+      if (etype(entry) === 'dir') nameCell.innerHTML = `<span class="icon">${glyph('folder')}</span>`;
       else if (fileKind(entry) === 'image') nameCell.append(h('img', { class: 'thumb-mini', src: inlineUrl(p), loading: 'lazy', alt: '' }));
       else nameCell.innerHTML = `<span class="icon">${glyph(fileGlyph(entry))}</span>`;
       nameCell.append(h('span', {}, entry.name));
       const row = h('tr', { class: selected ? 'selected' : '', tabIndex: 0 },
         nameCell,
-        h('td', {}, entry.type === 'dir' ? 'Folder' : (entry.ext ? entry.ext.toUpperCase() : 'File')),
-        h('td', { class: 'cell-size' }, entry.type === 'dir' ? '--' : fmtBytes(entry.size)),
+        h('td', {}, etype(entry) === 'dir' ? 'Folder' : (entry.ext ? entry.ext.toUpperCase() : 'File')),
+        h('td', { class: 'cell-size' }, etype(entry) === 'dir' ? '--' : fmtBytes(entry.size)),
         h('td', { class: 'cell-date' }, entry.mtime ? fmtDate(entry.mtime) : '--'),
       );
       row.addEventListener('click', e => selectEntry(p, e));
@@ -385,7 +386,7 @@ export function openFiles(opts = {}) {
   /* ---------- open ---------- */
   function openEntry(entry) {
     const p = entryPath(entry);
-    if (entry.type === 'dir') { state.path = p; state.selection.clear(); state.query = ''; searchInput.value = ''; load(); return; }
+    if (etype(entry) === 'dir') { state.path = p; state.selection.clear(); state.query = ''; searchInput.value = ''; load(); return; }
     const kind = fileKind(entry);
     if (['image', 'video', 'audio', 'pdf', 'md', 'archive'].includes(kind) || !isTextual(entry)) import('./preview.js').then(m => m.openPreview({ path: p }));
     else import('./editor.js').then(m => m.openEditor({ path: p }));
@@ -404,10 +405,10 @@ export function openFiles(opts = {}) {
     const paths = state.selection.size ? [...state.selection] : [p];
     const single = paths.length === 1;
     contextMenu([
-      { label: entry.type === 'dir' ? 'Open' : 'Open', icon: 'external', action: () => openEntry(entry) },
-      entry.type !== 'dir' ? { label: 'Preview', icon: 'eye', action: () => import('./preview.js').then(m => m.openPreview({ path: p })) } : null,
-      entry.type !== 'dir' && isTextual(entry) ? { label: 'Edit', icon: 'edit', action: () => import('./editor.js').then(m => m.openEditor({ path: p })) } : null,
-      entry.type !== 'dir' ? { label: 'Download', icon: 'download', action: () => downloadPath(p) } : null,
+      { label: 'Open', icon: 'external', action: () => openEntry(entry) },
+      etype(entry) !== 'dir' ? { label: 'Preview', icon: 'eye', action: () => import('./preview.js').then(m => m.openPreview({ path: p })) } : null,
+      etype(entry) !== 'dir' && isTextual(entry) ? { label: 'Edit', icon: 'edit', action: () => import('./editor.js').then(m => m.openEditor({ path: p })) } : null,
+      etype(entry) !== 'dir' ? { label: 'Download', icon: 'download', action: () => downloadPath(p) } : null,
       'sep',
       single ? { label: 'Rename', icon: 'edit', kbd: 'F2', action: () => renameEntry(entry) } : null,
       { label: 'Copy', icon: 'copy', kbd: 'Ctrl C', action: () => { clipboard.mode = 'copy'; clipboard.paths = paths; toast(`${paths.length} item${paths.length > 1 ? 's' : ''} copied`); } },

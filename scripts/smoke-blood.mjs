@@ -104,6 +104,14 @@ try {
   const screenText = await evalJs(`document.querySelector('.xterm-rows')?.textContent || ''`);
   const ok = typeof screenText === 'string' && screenText.replace(/\\s+/g, ' ').includes('POLL_OK');
   if (!ok) problems.push('TERMINAL: POLL_OK not found on the xterm screen');
+
+  await evalJs(`(() => { const b = [...document.querySelectorAll('.desk-icon')].find(x => x.querySelector('.desk-label')?.textContent === 'Files'); b.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); return true; })()`);
+  await sleep(1800);
+  await shot('21-blood-files');
+  const fileCount = await evalJs(`document.querySelectorAll('.file-card, .file-list tbody tr').length`);
+  if (!fileCount) problems.push('FILES: no entries rendered');
+  const withSize = await evalJs(`[...document.querySelectorAll('.file-card .file-sub')].some(x => /B|KB|MB|GB/.test(x.textContent))`);
+  if (!withSize) problems.push('FILES: entries show no sizes');
 } catch (err) {
   problems.push('SCRIPT: ' + err.message);
 } finally {

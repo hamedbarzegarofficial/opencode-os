@@ -110,50 +110,60 @@ export function openSystem() {
     if (document.hidden || !win.el.isConnected) return;
     try {
       const s = await api.system();
+      const cpuInfo = s.cpu || { usage: 0, perCore: [], count: 0, model: '' };
+      const memInfo = s.mem || { total: s.mem_total || 0, available: s.mem_available || 0, used: Math.max(0, (s.mem_total || 0) - (s.mem_available || 0)), swapTotal: 0, swapFree: 0 };
+      const diskInfo = s.disk || null;
       const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#006BFF';
 
       // CPU
-      cpuVal.textContent = `${s.cpu.usage}%`;
-      cpuMeter.style.width = `${s.cpu.usage}%`;
-      cpuMeter.className = meterClass(s.cpu.usage);
-      cpuChart.push(s.cpu.usage);
-      if (coreEls.length !== s.cpu.perCore.length) {
+      cpuVal.textContent = `${cpuInfo.usage}%`;
+      cpuMeter.style.width = `${cpuInfo.usage}%`;
+      cpuMeter.className = meterClass(cpuInfo.usage);
+      cpuChart.push(cpuInfo.usage);
+      if (coreEls.length !== cpuInfo.perCore.length) {
         coreBars.innerHTML = ''; coreEls = [];
-        s.cpu.perCore.forEach(() => { const bar = h('div', { class: 'core-bar' }); const fill = h('i'); bar.append(fill); coreBars.append(bar); coreEls.push(fill); });
+        cpuInfo.perCore.forEach(() => { const bar = h('div', { class: 'core-bar' }); const fill = h('i'); bar.append(fill); coreBars.append(bar); coreEls.push(fill); });
       }
-      s.cpu.perCore.forEach((v, i) => { coreEls[i].style.height = `${Math.max(4, v)}%`; });
-      cpuSub.textContent = `${s.cpu.count} cores · ${s.cpu.model || 'unknown model'}`;
+      cpuInfo.perCore.forEach((v, i) => { coreEls[i].style.height = `${Math.max(4, v)}%`; });
+      cpuSub.textContent = `${cpuInfo.count} cores · ${cpuInfo.model || 'unknown model'}`;
 
       // Memory
-      const memPct = s.mem.total ? (s.mem.used / s.mem.total) * 100 : 0;
+      const memPct = memInfo.total ? (memInfo.used / memInfo.total) * 100 : 0;
       memVal.textContent = `${Math.round(memPct)}%`;
       memMeter.style.width = `${memPct}%`;
       memMeter.className = meterClass(memPct);
       memChart.push(memPct);
-      memSub.textContent = `${fmtBytes(s.mem.used)} used of ${fmtBytes(s.mem.total)} · ${fmtBytes(s.mem.available)} available`;
-      swapRow.textContent = `Swap: ${fmtBytes(s.mem.swapTotal - s.mem.swapFree)} / ${fmtBytes(s.mem.swapTotal)}`;
+      memSub.textContent = `${fmtBytes(memInfo.used)} used of ${fmtBytes(memInfo.total)} · ${fmtBytes(memInfo.available)} available`;
+      swapRow.textContent = `Swap: ${fmtBytes((memInfo.swapTotal || 0) - (memInfo.swapFree || 0))} / ${fmtBytes(memInfo.swapTotal || 0)}`;
 
       // Storage
-      const diskPct = s.disk.total ? (s.disk.used / s.disk.total) * 100 : 0;
-      diskVal.textContent = `${Math.round(diskPct)}%`;
-      diskMeter.style.width = `${diskPct}%`;
-      diskMeter.className = meterClass(diskPct);
       diskKv.innerHTML = '';
-      diskKv.append(
-        h('span', { class: 'k' }, 'Used'), h('span', { class: 'v' }, fmtBytes(s.disk.used)),
-        h('span', { class: 'k' }, 'Free'), h('span', { class: 'v' }, fmtBytes(s.disk.free)),
-        h('span', { class: 'k' }, 'Total'), h('span', { class: 'v' }, fmtBytes(s.disk.total)),
-      );
-      diskSub.textContent = `Workspace root filesystem · captured ${new Date(s.now).toLocaleTimeString()}`;
+      if (diskInfo) {
+        const diskPct = diskInfo.total ? (diskInfo.used / diskInfo.total) * 100 : 0;
+        diskVal.textContent = `${Math.round(diskPct)}%`;
+        diskMeter.style.width = `${diskPct}%`;
+        diskMeter.className = meterClass(diskPct);
+        diskKv.append(
+          h('span', { class: 'k' }, 'Used'), h('span', { class: 'v' }, fmtBytes(diskInfo.used)),
+          h('span', { class: 'k' }, 'Free'), h('span', { class: 'v' }, fmtBytes(diskInfo.free)),
+          h('span', { class: 'k' }, 'Total'), h('span', { class: 'v' }, fmtBytes(diskInfo.total)),
+        );
+        diskSub.textContent = `Workspace root filesystem · captured ${new Date(s.now || Date.now()).toLocaleTimeString()}`;
+      } else {
+        diskVal.textContent = '--';
+        diskMeter.style.width = '0%';
+        diskKv.append(h('span', { class: 'k' }, 'Disk'), h('span', { class: 'v' }, 'Not available in this runtime'));
+        diskSub.textContent = 'The Blood server does not expose disk figures yet.';
+      }
 
       // Machine
-      upVal.textContent = fmtDuration(s.uptime);
+      upVal.textContent = fmtDuration(s.uptime ?? s.uptime_s ?? 0);
       hostKv.innerHTML = '';
       hostKv.append(
         h('span', { class: 'k' }, 'Host'), h('span', { class: 'v' }, s.host),
         h('span', { class: 'k' }, 'Platform'), h('span', { class: 'v' }, s.platform),
-        h('span', { class: 'k' }, 'Node'), h('span', { class: 'v' }, s.node),
-        h('span', { class: 'k' }, 'Load'), h('span', { class: 'v' }, s.load.map(v => v.toFixed(2)).join(' · ')),
+        h('span', { class: 'k' }, 'Node'), h('span', { class: 'v' }, s.node || '--'),
+        h('span', { class: 'k' }, 'Load'), h('span', { class: 'v' }, (s.load || [s.load1, s.load5, s.load15].filter(v => v != null)).map(v => Number(v).toFixed(2)).join(' · ')),
       );
     } catch (err) {
       toast(`System status: ${err.message}`, { error: true });

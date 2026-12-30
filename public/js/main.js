@@ -273,17 +273,22 @@ function buildStatus() {
   async function tickStatus() {
     try {
       const s = await api.system();
-      const diskPct = s.disk.total ? (s.disk.used / s.disk.total) * 100 : 0;
-      const memPct = s.mem.total ? (s.mem.used / s.mem.total) * 100 : 0;
-      const set = (key, pct, text) => {
+      const cpuPct = s.cpu?.usage ?? null;
+      const memTotal = s.mem?.total ?? s.mem_total ?? 0;
+      const memAvail = s.mem?.available ?? s.mem_available ?? 0;
+      const memUsed = s.mem?.used ?? Math.max(0, memTotal - memAvail);
+      const memPct = memTotal ? (memUsed / memTotal) * 100 : null;
+      const diskPct = s.disk?.total ? (s.disk.used / s.disk.total) * 100 : null;
+      const set = (key, pct) => {
         const m = meters[key];
+        if (pct == null) { m.bar.style.width = '0%'; m.val.textContent = '--'; return; }
         m.bar.style.width = `${Math.round(pct)}%`;
         m.bar.style.background = pct > 90 ? 'var(--danger)' : pct > 70 ? 'var(--warn)' : 'var(--accent)';
-        m.val.textContent = text;
+        m.val.textContent = `${Math.round(pct)}%`;
       };
-      set('Storage', diskPct, `${Math.round(diskPct)}%`);
-      set('CPU', s.cpu.usage, `${s.cpu.usage}%`);
-      set('RAM', memPct, `${Math.round(memPct)}%`);
+      set('Storage', diskPct);
+      set('CPU', cpuPct);
+      set('RAM', memPct);
     } catch {}
   }
   tickStatus();
