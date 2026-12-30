@@ -94,7 +94,12 @@ try {
   const mode = await evalJs(`fetch('/api/term/caps').then(r => r.json()).then(j => j.mode)`);
   if (mode !== 'poll') problems.push(`CAPS: expected poll mode from the Blood server, got ${mode}`);
 
-  await evalJs(`document.querySelector('.term-host:not([style*="none"]) .xterm-helper-textarea')?.focus()`);
+  const clickAt = await evalJs(`(() => { const el = document.querySelector('.term-host:not([style*="none"]) .xterm-screen'); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
+  if (clickAt) {
+    await c.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: clickAt.x, y: clickAt.y, button: 'left', clickCount: 1 });
+    await c.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: clickAt.x, y: clickAt.y, button: 'left', clickCount: 1 });
+    await sleep(250);
+  }
   for (const ch of 'echo POLL_OK') await c.send('Input.dispatchKeyEvent', { type: 'char', text: ch });
   await c.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
   await c.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
