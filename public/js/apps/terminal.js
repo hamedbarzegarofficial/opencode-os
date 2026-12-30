@@ -1,4 +1,5 @@
-/* Terminal: real PTY sessions over WebSocket, xterm.js front end. */
+/* Terminal: real shell sessions over WebSocket (Node server) or HTTP polling
+ * (Blood server), rendered with xterm.js. */
 
 import { terminalUrl } from '../api.js';
 import { h } from '../ui.js';
@@ -36,6 +37,64 @@ const THEME = {
 const CHIPS = ['ls -la', 'pwd', 'cd ~', 'clear', 'df -h'];
 
 let sessionSeq = 0;
+
+async function detectMode() {
+  try {
+    const res = await fetch('/api/term/caps');
+    if (res.ok) return (await res.json()).mode || 'ws';
+  } catch {}
+  return 'ws';
+}
+
+function openWsTransport(term) {
+  const ws = new WebSocket(terminalUrl());
+  ws.addEventListener('open', () => ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows })));
+  ws.addEventListener('message', ev => {
+    try {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'output') term.write(msg.data);
+      if (msg.type === 'exit') term.write('\r\n\x1b[38;5;180m[session ended]\x1b[0m\r\n');
+    } catch {}
+  });
+  ws.addEventListener('close', () => term.write('\r\n\x1b[38;5;180m[connection closed]\x1b[0m\r\n'));
+  ws.addEventListener('error', () => term.write('\r\n\x1b[31mCould not reach the terminal service.\x1b[0m\r\n'));
+  return {
+    send: data => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'input', data })); },
+    resize: (cols, rows) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'resize', cols, rows })); },
+    close: () => { try { ws.close(); } catch {} },
+  };
+}
+
+async function openPollTransport(term) {
+  const opened = await fetch('/api/term/open', { method: 'POST' });
+  if (!opened.ok) throw new Error('terminal unavailable');
+  const { id } = await opened.json();
+  let stopped = false;
+  let pumping = false;
+  const post = url => fetch(url, { method: 'POST' }).catch(() => {});
+  const pump = async () => {
+    if (stopped || pumping) return;
+    pumping = true;
+    try {
+      const res = await fetch(`/api/term/output?id=${id}`);
+      const body = await res.json();
+      if (body.data) term.write(body.data);
+      if (body.error) {
+        stopped = true;
+        clearInterval(timer);
+        term.write('\r\n\x1b[38;5;180m[session ended]\x1b[0m\r\n');
+      }
+    } catch {}
+    pumping = false;
+  };
+  const timer = setInterval(pump, 120);
+  pump();
+  return {
+    send: data => post(`/api/term/input?id=${id}&data=${encodeURIComponent(data)}`),
+    resize: (cols, rows) => post(`/api/term/resize?id=${id}&rows=${rows}&cols=${cols}`),
+    close: () => { stopped = true; clearInterval(timer); post(`/api/term/close?id=${id}`); },
+  };
+}
 
 export async function openTerminal() {
   const win = openWindow({
@@ -93,41 +152,30 @@ export async function openTerminal() {
     term.open(host);
     try { fit.fit(); } catch {}
 
-    const ws = new WebSocket(terminalUrl());
-    const send = data => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'input', data })); };
-    ws.addEventListener('open', () => {
-      ws.send(JSON.stringify({ type: 'resize', cols: term.cols, rows: term.rows }));
-    });
-    ws.addEventListener('message', ev => {
-      try {
-        const msg = JSON.parse(ev.data);
-        if (msg.type === 'output') term.write(msg.data);
-        if (msg.type === 'exit') term.write('\r\n\x1b[38;5;180m[session ended]\x1b[0m\r\n');
-      } catch {}
-    });
-    ws.addEventListener('close', () => {
-      term.write('\r\n\x1b[38;5;180m[connection closed]\x1b[0m\r\n');
-    });
-    ws.addEventListener('error', () => {
-      term.write('\r\n\x1b[31mCould not reach the terminal service. Is the server running?\x1b[0m\r\n');
-    });
+    let transport;
+    try {
+      const mode = await detectMode();
+      transport = mode === 'poll' ? await openPollTransport(term) : openWsTransport(term);
+    } catch (err) {
+      term.write(`\r\n\x1b[31m${err.message}\x1b[0m\r\n`);
+      transport = { send: () => {}, resize: () => {}, close: () => {} };
+    }
 
-    term.onData(data => send(data));
-    term.onResize(({ cols, rows }) => { if (ws.readyState === 1) ws.send(JSON.stringify({ type: 'resize', cols, rows })); });
+    term.onData(data => transport.send(data));
+    term.onResize(({ cols, rows }) => transport.resize(cols, rows));
 
     const label = h('span', {}, `Terminal ${id}`);
     term.onTitleChange(t => { if (t) label.textContent = t.length > 26 ? t.slice(0, 26) + '…' : t; });
     const closeBtn = h('button', { class: 'tab-x', title: 'Close session', 'aria-label': 'Close session' }, '×');
     const tab = h('div', { class: 'term-tab', role: 'tab' }, label, closeBtn);
     tab.addEventListener('click', e => { if (!e.target.closest('.tab-x')) setActive(s); });
-    closeBtn.addEventListener('click', e => { e.stopPropagation(); closeSession(s); });
+    closeBtn.addEventListener('click', e => { e.stopPropagation(); s.dispose(); });
     tabsBar.insertBefore(tab, newTabBtn);
 
     const s = {
-      id, term, fit, host, tab, ws,
-      send,
+      id, term, fit, host, tab, send: transport.send,
       dispose() {
-        try { ws.close(); } catch {}
+        try { transport.close(); } catch {}
         try { term.dispose(); } catch {}
         host.remove(); tab.remove();
         const i = sessions.indexOf(s); if (i >= 0) sessions.splice(i, 1);
@@ -141,8 +189,6 @@ export async function openTerminal() {
     setActive(s);
     return s;
   }
-
-  function closeSession(s) { s.dispose(); }
 
   const ro = new ResizeObserver(() => {
     if (!active) return;
