@@ -1,0 +1,35 @@
+{
+  "name": "opencode-os",
+  "version": "1.0.0",
+  "description": "A desktop-style web shell for this machine: files, real terminal, editor, previews and live system status.",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "node server.js",
+    "electron": "electron .",
+    "dist:linux": "electron-builder --linux",
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
+  },
+  "keywords": [
+    "desktop",
+    "web",
+    "terminal",
+    "monaco",
+    "xterm"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "^6.0.0",
+    "geist": "^1.5.1",
+    "monaco-editor": "^0.55.1",
+    "monaco-vim": "^0.4.4",
+    "node-pty": "^1.1.0",
+    "ws": "^8.18.3"
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.2.1",
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  }
+}

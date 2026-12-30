@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>OpenCode OS</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23006BFF'/%3E%3Cpath d='M32 14l4 11 11 4-11 4-4 11-4-11-11-4 11-4z' fill='%23FFF6E6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="/css/desktop.css">
+</head>
+<body>
+  <div id="desktop" class="desktop">
+    <div id="wallpaper" class="wallpaper" aria-hidden="true"></div>
+    <div id="desktop-icons" class="desktop-icons" role="list" aria-label="Desktop shortcuts"></div>
+    <main id="windows" class="windows" aria-label="Open windows"></main>
+    <aside id="status-widget" class="status-widget" aria-label="Status summary"></aside>
+    <nav id="dock" class="dock" aria-label="Dock"></nav>
+  </div>
+
+  <div id="launcher" class="launcher" hidden>
+    <div class="launcher-panel" role="dialog" aria-label="Launcher">
+      <div class="launcher-search">
+        <span class="launcher-search-icon" aria-hidden="true"></span>
+        <input id="launcher-input" type="text" placeholder="Search apps…" autocomplete="off" spellcheck="false" aria-label="Search apps">
+        <kbd>Esc</kbd>
+      </div>
+      <div id="launcher-grid" class="launcher-grid"></div>
+    </div>
+  </div>
+
+  <div id="context-menu" class="context-menu" hidden role="menu"></div>
+  <div id="dialog-layer" class="dialog-layer"></div>
+  <div id="toast-layer" class="toast-layer" aria-live="polite"></div>
+  <div id="drop-overlay" class="drop-overlay" hidden>
+    <div class="drop-card">
+      <div class="drop-icon" aria-hidden="true"></div>
+      <p class="drop-title">Drop files to upload</p>
+      <p class="drop-sub">They will land in the open Files window</p>
+    </div>
+  </div>
+
+  <template id="tpl-window">
+    <section class="win" role="dialog" aria-modal="false">
+      <header class="win-titlebar">
+        <div class="win-dots">
+          <button class="win-dot dot-close" data-act="close" aria-label="Close window"></button>
+          <button class="win-dot dot-min" data-act="min" aria-label="Minimize window"></button>
+          <button class="win-dot dot-max" data-act="max" aria-label="Maximize window"></button>
+        </div>
+        <div class="win-title"><span class="win-icon"></span><span class="win-name"></span></div>
+        <div class="win-extra"></div>
+      </header>
+      <div class="win-body"></div>
+      <div class="win-resize" aria-hidden="true">
+        <i data-dir="n"></i><i data-dir="s"></i><i data-dir="e"></i><i data-dir="w"></i>
+        <i data-dir="ne"></i><i data-dir="nw"></i><i data-dir="se"></i><i data-dir="sw"></i>
+      </div>
+    </section>
+  </template>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

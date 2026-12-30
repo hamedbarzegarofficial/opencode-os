@@ -1,0 +1,25 @@
+appId: ir.hamedbarzegar.opencode-os
+productName: OpenCode OS
+directories:
+  output: dist
+  buildResources: build
+files:
+  - server.js
+  - electron/**
+  - public/**
+  - package.json
+asar: true
+asarUnpack:
+  - node_modules/node-pty/**
+linux:
+  target:
+    - AppImage
+  category: Development
+  maintainer: Hamed Barzegar
+win:
+  target:
+    - portable
+mac:
+  target:
+    - dmg
+  category: public.app-category.developer-tools
